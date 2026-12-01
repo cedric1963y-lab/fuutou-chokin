@@ -91,6 +91,7 @@ class Addition {
     required this.amount,
     required this.on,
     this.memo = '',
+    this.goalId,
   });
 
   final String id;
@@ -99,13 +100,21 @@ class Addition {
   DateTime on;
   String memo;
 
-  Map<String, Object> toJson() => {
-    'id': id,
-    'env': envelopeId,
-    'amount': amount,
-    'on': on.toIso8601String(),
-    'memo': memo,
-  };
+  /// 貯金の袋へ足したとき、振り分け先の目標。なければ未振り分け。
+  String? goalId;
+
+  Map<String, Object> toJson() {
+    final m = <String, Object>{
+      'id': id,
+      'env': envelopeId,
+      'amount': amount,
+      'on': on.toIso8601String(),
+      'memo': memo,
+    };
+    final g = goalId;
+    if (g != null) m['goalId'] = g;
+    return m;
+  }
 
   static Addition fromJson(Map<String, dynamic> j) => Addition(
     id: j['id'] as String,
@@ -113,6 +122,7 @@ class Addition {
     amount: (j['amount'] as num).toInt(),
     on: DateTime.parse(j['on'] as String),
     memo: j['memo'] as String? ?? '',
+    goalId: j['goalId'] as String?,
   );
 }
 
@@ -195,6 +205,7 @@ class ClosedPeriod {
     required this.movedToSavings,
     required this.spends,
     List<Addition>? additions,
+    this.savedGoalId,
   }) : additions = additions ?? [];
 
   /// 期の初日（給料日）
@@ -208,19 +219,27 @@ class ClosedPeriod {
   final int movedToSavings;
   final List<Spend> spends;
 
+  /// この締めの増分を入れた目標。なければ未振り分け／当時は未対応。
+  final String? savedGoalId;
+
   /// その期間に記録した臨時収入
   final List<Addition> additions;
 
   int get totalSpent => results.fold(0, (s, r) => s + r.spent);
 
-  Map<String, Object> toJson() => {
-    'start': start.toIso8601String(),
-    'end': end.toIso8601String(),
-    'results': results.map((r) => r.toJson()).toList(),
-    'moved': movedToSavings,
-    'spends': spends.map((s) => s.toJson()).toList(),
-    'additions': additions.map((a) => a.toJson()).toList(),
-  };
+  Map<String, Object> toJson() {
+    final m = <String, Object>{
+      'start': start.toIso8601String(),
+      'end': end.toIso8601String(),
+      'results': results.map((r) => r.toJson()).toList(),
+      'moved': movedToSavings,
+      'spends': spends.map((s) => s.toJson()).toList(),
+      'additions': additions.map((a) => a.toJson()).toList(),
+    };
+    final g = savedGoalId;
+    if (g != null) m['savedGoalId'] = g;
+    return m;
+  }
 
   static ClosedPeriod fromJson(Map<String, dynamic> j) => ClosedPeriod(
     start: DateTime.parse(j['start'] as String),
@@ -235,6 +254,7 @@ class ClosedPeriod {
     additions: ((j['additions'] as List?) ?? const [])
         .map((e) => Addition.fromJson(e as Map<String, dynamic>))
         .toList(),
+    savedGoalId: j['savedGoalId'] as String?,
   );
 }
 
@@ -266,7 +286,7 @@ class Ledger {
   final List<ClosedPeriod> history;
   bool setupDone;
 
-  /// 貯金の目標（プレミアム）。上から順に貯金の合計をあてる。
+  /// 貯金の目標（プレミアム）。各目標の allocated で進捗を出す。
   final List<SavingsGoal> goals;
 
   Envelope get savings => envelopes.firstWhere((e) => e.isSavings);
@@ -305,6 +325,87 @@ class Ledger {
   /// 貯金の合計（貯金の袋の中身）
   int get totalSaved => balanceOf(savings);
 
+  int get allocatedTotal =>
+      goals.fold(0, (s, g) => s + (g.allocated < 0 ? 0 : g.allocated));
+
+  /// まだどの目標にも入れてない貯金。
+  int get unallocatedSaved {
+    final u = totalSaved - allocatedTotal;
+    return u < 0 ? 0 : u;
+  }
+
+  SavingsGoal? goalById(String? id) {
+    if (id == null) return null;
+    for (final g in goals) {
+      if (g.id == id) return g;
+    }
+    return null;
+  }
+
+  List<GoalProgress> get goalProgress => progressForAllocations(goals);
+
+  /// 貯金の増減を、指定した目標（または自動）へ反映する。
+  /// [goalId] が無く目標が1つならその目標へ。2つ以上で指定がなければ未振り分け。
+  void applySavingsDelta(int delta, {String? goalId}) {
+    if (delta == 0) return;
+    if (delta > 0) {
+      final target = goalById(goalId) ?? (goals.length == 1 ? goals.first : null);
+      if (target != null) target.allocated += delta;
+      return;
+    }
+    var need = -delta;
+    final target = goalById(goalId);
+    if (target != null) {
+      final have = target.allocated < 0 ? 0 : target.allocated;
+      final take = have >= need ? need : have;
+      target.allocated = have - take;
+      need -= take;
+    }
+    if (need > 0) reconcileAllocations();
+  }
+
+  /// 振り分け合計が貯金の合計を超えないように整える。
+  void reconcileAllocations() {
+    final cap = totalSaved < 0 ? 0 : totalSaved;
+    var overflow = allocatedTotal - cap;
+    if (overflow <= 0) return;
+    for (final g in goals.reversed) {
+      if (overflow <= 0) break;
+      final have = g.allocated < 0 ? 0 : g.allocated;
+      final take = have >= overflow ? overflow : have;
+      g.allocated = have - take;
+      overflow -= take;
+    }
+  }
+
+  /// 目標が1つだけなら、未振り分け分もその目標へまとめる。
+  void absorbUnallocatedIfSingleGoal() {
+    if (goals.length != 1) return;
+    final extra = unallocatedSaved;
+    if (extra > 0) goals.first.allocated += extra;
+  }
+
+  /// 旧データ（schema v1）: 並び順の充て方を、各目標の allocated に写す。
+  /// 今までの進捗（%）がずれないようにする。
+  void migrateGoalAllocationsFromWaterfall() {
+    if (goals.isEmpty) return;
+    final filled = fillGoals(goals, totalSaved);
+    for (final p in filled) {
+      p.goal.allocated = p.covered;
+    }
+    absorbUnallocatedIfSingleGoal();
+  }
+
+  void assignUnallocatedTo(String goalId, [int? amount]) {
+    final g = goalById(goalId);
+    if (g == null) return;
+    final avail = unallocatedSaved;
+    var take = amount ?? avail;
+    if (take > avail) take = avail;
+    if (take <= 0) return;
+    g.allocated += take;
+  }
+
   /// これまでに袋の残りから貯金へ移した合計
   int get movedToSavingsAllTime =>
       history.fold(0, (s, p) => s + p.movedToSavings);
@@ -334,7 +435,11 @@ class Ledger {
   }
 
   /// 給料日の締め。今の期を履歴へ移し、[newStart] から新しい期を始める。
-  ClosedPeriod closePeriod(Map<String, Leftover> choices, DateTime newStart) {
+  ClosedPeriod closePeriod(
+    Map<String, Leftover> choices,
+    DateTime newStart, {
+    String? savedGoalId,
+  }) {
     final start = dateOnly(newStart);
     final results = <EnvelopeResult>[];
     var moved = 0;
@@ -395,6 +500,7 @@ class Ledger {
       movedToSavings: moved,
       spends: List.of(spends),
       additions: List.of(additions),
+      savedGoalId: savedGoalId,
     );
     history.insert(0, closed);
     for (final e in envelopes) {
@@ -407,7 +513,7 @@ class Ledger {
   }
 
   Map<String, Object> toJson() => {
-    'v': 1,
+    'v': 2,
     'envelopes': envelopes.map((e) => e.toJson()).toList(),
     'spends': spends.map((s) => s.toJson()).toList(),
     'additions': additions.map((a) => a.toJson()).toList(),
@@ -440,6 +546,12 @@ class Ledger {
           .toList(),
     );
     ledger.ensureSavings();
+    final version = (j['v'] as num?)?.toInt() ?? 1;
+    if (version < 2) {
+      ledger.migrateGoalAllocationsFromWaterfall();
+    } else {
+      ledger.reconcileAllocations();
+    }
     return ledger;
   }
 

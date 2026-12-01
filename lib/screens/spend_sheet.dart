@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app.dart';
+import '../domain/goals.dart';
 import '../domain/ledger.dart';
 import '../domain/yen.dart';
 import '../look/envelope_card.dart';
+import '../look/goal_choice.dart';
 import '../look/kraft_theme.dart';
 
 /// 支出の記録（新規）または修正。ここでは広告を出さない。
@@ -150,6 +152,8 @@ class _SpendSheetState extends State<_SpendSheet> {
   late final TextEditingController _memo;
   late bool _adding;
   bool _locked = false;
+  String? _goalId;
+  bool _goalPicked = false;
 
   @override
   void initState() {
@@ -160,6 +164,11 @@ class _SpendSheetState extends State<_SpendSheet> {
     _on = widget.editing?.on ?? widget.editingAddition?.on ?? DateTime.now();
     _adding = widget.addition || widget.editingAddition != null;
     _locked = widget.editing != null || widget.editingAddition != null;
+    final existing = widget.editingAddition?.goalId;
+    if (existing != null) {
+      _goalId = existing;
+      _goalPicked = true;
+    }
   }
 
   @override
@@ -196,6 +205,18 @@ class _SpendSheetState extends State<_SpendSheet> {
     final c = AppScope.of(context).controller;
     final nav = Navigator.of(context);
     if (_amount <= 0 || _envId == null) return;
+    final envNow = c.ledger.byId(_envId ?? '');
+    final savings = envNow?.isSavings ?? false;
+    String? goalId;
+    if (savings) {
+      if (c.ledger.goals.length >= 2) {
+        goalId = _goalPicked
+            ? _goalId
+            : (_adding ? defaultSaveGoalId(c.ledger.goals) : null);
+      } else {
+        goalId = defaultSaveGoalId(c.ledger.goals);
+      }
+    }
     if (widget.editing != null) {
       await c.updateSpend(
         widget.editing!,
@@ -203,6 +224,7 @@ class _SpendSheetState extends State<_SpendSheet> {
         amount: _amount,
         on: _on,
         memo: _memo.text,
+        goalId: goalId,
       );
       nav.pop(_SheetResult(spend: widget.editing));
     } else if (widget.editingAddition != null) {
@@ -212,6 +234,8 @@ class _SpendSheetState extends State<_SpendSheet> {
         amount: _amount,
         on: _on,
         memo: _memo.text,
+        goalId: goalId,
+        updateGoal: true,
       );
       nav.pop(_SheetResult(addition: widget.editingAddition));
     } else if (_adding) {
@@ -220,6 +244,7 @@ class _SpendSheetState extends State<_SpendSheet> {
         amount: _amount,
         on: _on,
         memo: _memo.text,
+        goalId: goalId,
       );
       nav.pop(_SheetResult(addition: a));
     } else {
@@ -228,6 +253,7 @@ class _SpendSheetState extends State<_SpendSheet> {
         amount: _amount,
         on: _on,
         memo: _memo.text,
+        goalId: goalId,
       );
       nav.pop(_SheetResult(spend: s));
     }
@@ -257,6 +283,10 @@ class _SpendSheetState extends State<_SpendSheet> {
     final c = AppScope.of(context).controller;
     final l = c.ledger;
     final env = l.byId(_envId ?? '') ?? l.envelopes.first;
+    final showGoalPick = env.isSavings && l.goals.length >= 2;
+    final selectedGoalId = !showGoalPick
+        ? null
+        : (_goalPicked ? _goalId : (_adding ? defaultSaveGoalId(l.goals) : null));
     // 編集中の記録をいったん除いた「いまの残り」
     var leftNow = l.balanceOf(env);
     if (widget.editing?.envelopeId == env.id) leftNow += widget.editing!.amount;
@@ -422,6 +452,18 @@ class _SpendSheetState extends State<_SpendSheet> {
                         ),
                       ),
                     ),
+                    if (showGoalPick) ...[
+                      const SizedBox(height: 12),
+                      GoalChoiceBar(
+                        goals: l.goals,
+                        selectedId: selectedGoalId,
+                        adding: _adding,
+                        onChanged: (id) => setState(() {
+                          _goalId = id;
+                          _goalPicked = true;
+                        }),
+                      ),
+                    ],
                     const SizedBox(height: 10),
                     Row(
                       children: [

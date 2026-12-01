@@ -28,7 +28,8 @@ class Showcase {
     switch (scene) {
       case 'payday':
         // 10/25 が日曜なので、給料日は 10/23（金）
-        final c = _controller(_current(), DateTime(2026, 10, 23));
+        // 目標が複数ある見本にして、貯金の振り分け選択も確認できるようにする。
+        final c = _controller(_withGoals(_current()), DateTime(2026, 10, 23));
         return Showcase._(scene, c, 0, const {
           'food': Leftover.save,
           'daily': Leftover.carry,
@@ -252,9 +253,10 @@ class Showcase {
   }
 
   static Ledger _withGoals(Ledger l) {
+    // 見本は「旅行と車検に振り分け済み、冷蔵庫はこれから」の状態。
     l.goals.addAll([
-      SavingsGoal(id: 'g1', name: '夏の家族旅行', target: 100000, memo: '来年の8月まで'),
-      SavingsGoal(id: 'g2', name: '車検', target: 80000),
+      SavingsGoal(id: 'g1', name: '夏の家族旅行', target: 100000, memo: '来年の8月まで', allocated: 72000),
+      SavingsGoal(id: 'g2', name: '車検', target: 80000, allocated: 25000),
       SavingsGoal(id: 'g3', name: '新しい冷蔵庫', target: 120000),
     ]);
     return l;

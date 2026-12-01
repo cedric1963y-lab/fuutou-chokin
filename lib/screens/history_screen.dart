@@ -8,6 +8,7 @@ import '../look/envelope_card.dart';
 import '../look/kraft_theme.dart';
 import '../premium/csv_share.dart';
 import '../premium/premium_screen.dart';
+import '../look/goal_choice.dart';
 import 'goals_screen.dart';
 import 'spend_sheet.dart';
 import 'trend_screen.dart';
@@ -435,7 +436,16 @@ class _PremiumTools extends StatelessWidget {
                     onTap: () => showGoalForm(context),
                   ),
                 )
-              else
+              else ...[
+                if (c.ledger.unallocatedSaved > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: UnallocatedCard(
+                      amount: c.ledger.unallocatedSaved,
+                      goals: c.ledger.goals,
+                      onAssign: (g) => c.assignUnallocated(g),
+                    ),
+                  ),
                 for (final p in goals)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
@@ -444,6 +454,7 @@ class _PremiumTools extends StatelessWidget {
                       onTap: () => showGoalForm(context, goal: p.goal),
                     ),
                   ),
+              ],
             ] else
               const LockedTeaser(
                 icon: Icons.flag_outlined,

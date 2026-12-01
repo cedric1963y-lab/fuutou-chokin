@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../app.dart';
+import '../domain/goals.dart';
 import '../domain/ledger.dart';
 import '../domain/yen.dart';
 import '../look/coin_badge.dart';
 import '../look/envelope_card.dart';
+import '../look/goal_choice.dart';
 import '../look/kraft_paper.dart';
 import '../look/kraft_theme.dart';
 
@@ -23,6 +25,8 @@ class PaydayScreen extends StatefulWidget {
 class _PaydayScreenState extends State<PaydayScreen> {
   Map<String, Leftover>? _choices;
   bool _busy = false;
+  String? _savingsGoalId;
+  bool _goalPicked = false;
 
   @override
   void didChangeDependencies() {
@@ -52,7 +56,15 @@ class _PaydayScreenState extends State<PaydayScreen> {
     final c = scope.controller;
     final nav = Navigator.of(context);
     setState(() => _busy = true);
-    final closed = await c.closePeriod(_choices!, early: widget.early);
+    final goals = c.ledger.goals;
+    final goalId = goals.length >= 2
+        ? (_goalPicked ? _savingsGoalId : defaultSaveGoalId(goals))
+        : defaultSaveGoalId(goals);
+    final closed = await c.closePeriod(
+      _choices!,
+      early: widget.early,
+      savingsGoalId: goalId,
+    );
     if (!mounted) return;
     await showDialog<void>(
       context: context,
@@ -84,9 +96,12 @@ class _PaydayScreenState extends State<PaydayScreen> {
         backgroundColor: Kraft.paper,
       ),
       body: KraftPaper(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(14, 4, 14, 24),
+        child: Column(
           children: [
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(14, 4, 14, 16),
+                children: [
             Text(
               '${md(l.periodStart)}〜の期間を締めて、${mdW(newStart)}から新しい期間をはじめます。'
               '袋には毎月の予算をもう一度入れます。',
@@ -145,11 +160,47 @@ class _PaydayScreenState extends State<PaydayScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 14),
-            FilledButton(
-              onPressed: _busy ? null : _confirm,
-              child: const Text('袋分けして新しい期間へ'),
+                ],
+              ),
             ),
+            Builder(builder: (context) {
+              final incoming = moved + l.savings.budget;
+              final showPick = l.goals.length >= 2 && incoming > 0;
+              final selected = _goalPicked
+                  ? _savingsGoalId
+                  : defaultSaveGoalId(l.goals);
+              return Material(
+                color: Kraft.paper,
+                child: SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (showPick) ...[
+                          GoalChoiceBar(
+                            goals: l.goals,
+                            selectedId: selected,
+                            adding: true,
+                            onChanged: (id) => setState(() {
+                              _savingsGoalId = id;
+                              _goalPicked = true;
+                            }),
+                          ),
+                          const SizedBox(height: 12),
+                        ],
+                        FilledButton(
+                          onPressed: _busy ? null : _confirm,
+                          child: const Text('袋分けして新しい期間へ'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }),
           ],
         ),
       ),

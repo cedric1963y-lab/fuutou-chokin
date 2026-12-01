@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../app.dart';
 import '../domain/goals.dart';
 import '../domain/yen.dart';
+import '../look/goal_choice.dart';
 import '../look/kraft_paper.dart';
 import '../look/kraft_theme.dart';
 
@@ -28,15 +29,27 @@ class GoalsScreen extends StatelessWidget {
           listenable: c,
           builder: (context, _) {
             final progress = c.goalProgress;
+            final unallocated = c.ledger.unallocatedSaved;
             return Column(
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(18, 4, 18, 8),
                   child: Text(
-                    '「${c.ledger.savings.name}」の合計 ${yen(c.ledger.totalSaved)} を、上の目標から順にあてています。長押しで並び替えできます。',
+                    progress.length >= 2
+                        ? '「${c.ledger.savings.name}」の合計 ${yen(c.ledger.totalSaved)}。貯金するとき、どの目標に入れるか選べます。長押しで並び替えできます。'
+                        : '「${c.ledger.savings.name}」の合計 ${yen(c.ledger.totalSaved)} を、この目標にあてています。',
                     style: const TextStyle(fontSize: 12.5, color: Kraft.inkSoft),
                   ),
                 ),
+                if (unallocated > 0 && progress.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+                    child: UnallocatedCard(
+                      amount: unallocated,
+                      goals: c.ledger.goals,
+                      onAssign: (g) => c.assignUnallocated(g),
+                    ),
+                  ),
                 Expanded(
                   child: progress.isEmpty
                       ? const Center(

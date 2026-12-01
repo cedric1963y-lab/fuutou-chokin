@@ -41,12 +41,24 @@ class LedgerController extends ChangeNotifier {
   }
 
   Future<void> _commit() async {
-    notifyListeners();
     final l = _ledger;
+    if (l != null) {
+      l.reconcileAllocations();
+      l.absorbUnallocatedIfSingleGoal();
+    }
+    notifyListeners();
     if (l != null) {
       await _repo.write(l);
       await HomeWidgetSync.publish(l);
     }
+  }
+
+  /// 貯金の袋の残高が増減したあと、振り分けを更新する。
+  void _applySavingsChange({int? before, String? goalId}) {
+    final l = _ledger;
+    if (l == null) return;
+    final prev = before ?? l.totalSaved;
+    l.applySavingsDelta(l.totalSaved - prev, goalId: goalId);
   }
 
   /// はじめての設定。今日以前で最も近い給料日から期を始める。
@@ -86,6 +98,7 @@ class LedgerController extends ChangeNotifier {
     required int amount,
     DateTime? on,
     String memo = '',
+    String? goalId,
   }) async {
     final s = Spend(
       id: _newId(),
@@ -94,7 +107,9 @@ class LedgerController extends ChangeNotifier {
       on: dateOnly(on ?? today),
       memo: memo.trim(),
     );
+    final before = ledger.totalSaved;
     ledger.spends.add(s);
+    _applySavingsChange(before: before, goalId: goalId);
     await _commit();
     return s;
   }
@@ -105,22 +120,29 @@ class LedgerController extends ChangeNotifier {
     int? amount,
     DateTime? on,
     String? memo,
+    String? goalId,
   }) async {
+    final before = ledger.totalSaved;
     if (envelopeId != null) s.envelopeId = envelopeId;
     if (amount != null) s.amount = amount;
     if (on != null) s.on = dateOnly(on);
     if (memo != null) s.memo = memo.trim();
+    _applySavingsChange(before: before, goalId: goalId);
     await _commit();
   }
 
-  Future<void> removeSpend(Spend s) async {
+  Future<void> removeSpend(Spend s, {String? goalId}) async {
+    final before = ledger.totalSaved;
     ledger.spends.removeWhere((x) => x.id == s.id);
+    _applySavingsChange(before: before, goalId: goalId);
     await _commit();
   }
 
-  Future<void> restoreSpend(Spend s) async {
+  Future<void> restoreSpend(Spend s, {String? goalId}) async {
     if (ledger.spends.any((x) => x.id == s.id)) return;
+    final before = ledger.totalSaved;
     ledger.spends.add(s);
+    _applySavingsChange(before: before, goalId: goalId);
     await _commit();
   }
 
@@ -143,6 +165,7 @@ class LedgerController extends ChangeNotifier {
     required int amount,
     DateTime? on,
     String memo = '',
+    String? goalId,
   }) async {
     final a = Addition(
       id: _newId(),
@@ -150,8 +173,11 @@ class LedgerController extends ChangeNotifier {
       amount: amount,
       on: dateOnly(on ?? today),
       memo: memo.trim(),
+      goalId: goalId,
     );
+    final before = ledger.totalSaved;
     ledger.additions.add(a);
+    _applySavingsChange(before: before, goalId: goalId);
     await _commit();
     return a;
   }
@@ -162,22 +188,31 @@ class LedgerController extends ChangeNotifier {
     int? amount,
     DateTime? on,
     String? memo,
+    String? goalId,
+    bool updateGoal = false,
   }) async {
+    final before = ledger.totalSaved;
     if (envelopeId != null) a.envelopeId = envelopeId;
     if (amount != null) a.amount = amount;
     if (on != null) a.on = dateOnly(on);
     if (memo != null) a.memo = memo.trim();
+    if (updateGoal) a.goalId = goalId;
+    _applySavingsChange(before: before, goalId: a.goalId);
     await _commit();
   }
 
   Future<void> removeAddition(Addition a) async {
+    final before = ledger.totalSaved;
     ledger.additions.removeWhere((x) => x.id == a.id);
+    _applySavingsChange(before: before, goalId: a.goalId);
     await _commit();
   }
 
   Future<void> restoreAddition(Addition a) async {
     if (ledger.additions.any((x) => x.id == a.id)) return;
+    final before = ledger.totalSaved;
     ledger.additions.add(a);
+    _applySavingsChange(before: before, goalId: a.goalId);
     await _commit();
   }
 
@@ -222,9 +257,11 @@ class LedgerController extends ChangeNotifier {
     int? budget,
     EnvelopeTint? tint,
   }) async {
+    final before = ledger.totalSaved;
     if (name != null && name.trim().isNotEmpty) e.name = name.trim();
     if (budget != null) e.budget = budget;
     if (tint != null) e.tint = tint;
+    _applySavingsChange(before: before);
     await _commit();
   }
 
@@ -267,16 +304,22 @@ class LedgerController extends ChangeNotifier {
   Future<ClosedPeriod> closePeriod(
     Map<String, Leftover> choices, {
     bool early = false,
+    String? savingsGoalId,
   }) async {
-    final closed = ledger.closePeriod(choices, nextPeriodStart(early: early));
+    final before = ledger.totalSaved;
+    final closed = ledger.closePeriod(
+      choices,
+      nextPeriodStart(early: early),
+      savedGoalId: savingsGoalId,
+    );
+    ledger.applySavingsDelta(ledger.totalSaved - before, goalId: savingsGoalId);
     await _commit();
     return closed;
   }
 
   // ---- 貯金の目標（プレミアム） ----
 
-  List<GoalProgress> get goalProgress =>
-      fillGoals(ledger.goals, ledger.totalSaved);
+  List<GoalProgress> get goalProgress => ledger.goalProgress;
 
   Future<SavingsGoal> addGoal({
     required String name,
@@ -290,6 +333,9 @@ class LedgerController extends ChangeNotifier {
       memo: memo.trim(),
     );
     ledger.goals.add(g);
+    if (ledger.goals.length == 1) {
+      ledger.absorbUnallocatedIfSingleGoal();
+    }
     await _commit();
     return g;
   }
@@ -308,6 +354,12 @@ class LedgerController extends ChangeNotifier {
 
   Future<void> removeGoal(SavingsGoal g) async {
     ledger.goals.removeWhere((x) => x.id == g.id);
+    ledger.absorbUnallocatedIfSingleGoal();
+    await _commit();
+  }
+
+  Future<void> assignUnallocated(SavingsGoal g, {int? amount}) async {
+    ledger.assignUnallocatedTo(g.id, amount);
     await _commit();
   }
 
