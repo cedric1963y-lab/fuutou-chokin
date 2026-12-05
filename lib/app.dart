@@ -5,6 +5,7 @@ import 'feedback/rating_ask.dart';
 import 'look/kraft_theme.dart';
 import 'monetization/ad_service.dart';
 import 'premium/premium_store.dart';
+import 'screens/guide_screen.dart';
 import 'screens/home_shell.dart';
 import 'screens/welcome_screen.dart';
 import 'showcase.dart';
@@ -20,6 +21,7 @@ class AppScope extends InheritedWidget {
     required this.premium,
     this.showcase,
     this.rating = const RatingAsk(enabled: false),
+    this.guide = const GuideStore(enabled: false),
     required this.deepLinks,
     required super.child,
   });
@@ -29,6 +31,7 @@ class AppScope extends InheritedWidget {
   final PremiumStore premium;
   final Showcase? showcase;
   final RatingAsk rating;
+  final GuideStore guide;
   final DeepLinkBus deepLinks;
 
   static AppScope of(BuildContext context) =>
@@ -50,6 +53,7 @@ class FuutouApp extends StatelessWidget {
     required this.premium,
     this.showcase,
     this.rating = const RatingAsk(enabled: false),
+    this.guide = const GuideStore(enabled: false),
     DeepLinkBus? deepLinks,
   }) : deepLinks = deepLinks ?? DeepLinkBus();
 
@@ -58,6 +62,7 @@ class FuutouApp extends StatelessWidget {
   final PremiumStore premium;
   final Showcase? showcase;
   final RatingAsk rating;
+  final GuideStore guide;
   final DeepLinkBus deepLinks;
 
   @override
@@ -68,6 +73,7 @@ class FuutouApp extends StatelessWidget {
       premium: premium,
       showcase: showcase,
       rating: rating,
+      guide: guide,
       deepLinks: deepLinks,
       child: MaterialApp(
         title: '封筒貯金',
