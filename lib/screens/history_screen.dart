@@ -9,6 +9,7 @@ import '../look/kraft_theme.dart';
 import '../premium/csv_share.dart';
 import '../premium/premium_screen.dart';
 import '../look/goal_choice.dart';
+import '../premium/seasonal.dart';
 import 'goals_screen.dart';
 import 'spend_sheet.dart';
 import 'trend_screen.dart';
@@ -456,10 +457,10 @@ class _PremiumTools extends StatelessWidget {
                   ),
               ],
             ] else
-              const LockedTeaser(
+              LockedTeaser(
                 icon: Icons.flag_outlined,
                 title: '貯金の目標',
-                body: '「旅行 10万円まで あと◯円」を表示できます',
+                body: goalTeaserBody(seasonFor(seasonClock())),
               ),
             const SizedBox(height: 10),
             Row(

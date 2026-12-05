@@ -7,6 +7,7 @@ import '../domain/yen.dart';
 import '../look/goal_choice.dart';
 import '../look/kraft_paper.dart';
 import '../look/kraft_theme.dart';
+import '../premium/seasonal.dart';
 
 /// 貯金の目標の一覧と並び替え（プレミアム）。
 class GoalsScreen extends StatelessWidget {
@@ -159,7 +160,6 @@ class GoalTile extends StatelessWidget {
   }
 }
 
-const goalNameIdeas = ['旅行', '車検', '引っ越し', '家電', '帰省', '誕生日', '入学準備', '推し活'];
 
 Future<void> showGoalForm(BuildContext context, {SavingsGoal? goal}) {
   return showModalBottomSheet<void>(
@@ -279,7 +279,7 @@ class _GoalFormState extends State<_GoalForm> {
                   spacing: 6,
                   runSpacing: 4,
                   children: [
-                    for (final n in goalNameIdeas)
+                    for (final n in goalIdeasFor(seasonFor(seasonClock())))
                       ActionChip(
                         label: Text(n),
                         backgroundColor: const Color(0xFFFBF6EC),

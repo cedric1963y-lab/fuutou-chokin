@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../app.dart';
 import '../look/kraft_theme.dart';
 import 'premium_screen.dart';
+import 'seasonal.dart';
 
 /// 封筒の一覧の上に出す、やわらかいプレミアムの案内（買い切り）。
 ///
@@ -20,6 +21,9 @@ class PremiumNudge extends StatefulWidget {
   static const minLaunches = 3;
   static const maxDismiss = 3;
   static const quiet = Duration(days: 14);
+
+  /// 年末年始（12/1〜1/15）は短い期間なので、閉じたあとの休みを7日にする。
+  static const quietInSeason = Duration(days: 7);
 
   static const kDismissedAt = 'fuutou.nudge.dismissedAt';
   static const kDismissCount = 'fuutou.nudge.dismissCount';
@@ -38,8 +42,9 @@ class PremiumNudge extends StatefulWidget {
     if (spends < minSpends) return false;
     if (launches < minLaunches) return false;
     if (dismissCount >= maxDismiss) return false;
+    final rest = seasonFor(now) == PremiumSeason.normal ? quiet : quietInSeason;
     if (dismissedAtMs != null &&
-        now.difference(DateTime.fromMillisecondsSinceEpoch(dismissedAtMs)) < quiet) {
+        now.difference(DateTime.fromMillisecondsSinceEpoch(dismissedAtMs)) < rest) {
       return false;
     }
     return true;
@@ -83,6 +88,7 @@ class _PremiumNudgeState extends State<PremiumNudge> {
   @override
   Widget build(BuildContext context) {
     final scope = AppScope.of(context);
+    final copy = nudgeCopy(seasonFor(seasonClock()));
     return ListenableBuilder(
       listenable: scope.premium,
       builder: (context, _) {
@@ -106,15 +112,15 @@ class _PremiumNudgeState extends State<PremiumNudge> {
                   children: [
                     const Icon(Icons.workspace_premium_outlined, color: Kraft.coinDeep),
                     const SizedBox(width: 12),
-                    const Expanded(
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('広告なしで、もっと便利に',
-                              style: TextStyle(fontWeight: FontWeight.w800)),
-                          SizedBox(height: 2),
-                          Text('貯金の目標・月ごとのグラフ・CSV書き出し（買い切り）',
-                              style: TextStyle(fontSize: 12.5, color: Kraft.inkSoft)),
+                          Text(copy.title,
+                              style: const TextStyle(fontWeight: FontWeight.w800)),
+                          const SizedBox(height: 2),
+                          Text(copy.body,
+                              style: const TextStyle(fontSize: 12.5, color: Kraft.inkSoft)),
                         ],
                       ),
                     ),
