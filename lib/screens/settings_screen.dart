@@ -8,6 +8,7 @@ import '../look/kraft_theme.dart';
 import '../premium/premium_screen.dart';
 import '../premium/premium_store.dart';
 import 'envelope_editor_screen.dart';
+import 'guide_screen.dart';
 import 'payday_screen.dart';
 
 const siteUrl = 'https://cedric1963y-lab.github.io/fuutou-chokin/';
@@ -110,6 +111,16 @@ class SettingsScreen extends StatelessWidget {
                   ),
               ]),
               _Group(title: 'このアプリについて', children: [
+                ListTile(
+                  leading: const Icon(Icons.menu_book_outlined),
+                  title: const Text('使い方ガイド'),
+                  subtitle: const Text('封筒の記録・残りの見方・ウィジェット'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    fullscreenDialog: true,
+                    builder: (_) => const GuideScreen(reopened: true),
+                  )),
+                ),
                 if (scope.ads.privacyOptionsRequired)
                   ListTile(
                     leading: const Icon(Icons.privacy_tip_outlined),
@@ -141,7 +152,7 @@ class SettingsScreen extends StatelessWidget {
                   onTap: () => showLicensePage(
                     context: context,
                     applicationName: '封筒貯金',
-                    applicationVersion: '1.1.8',
+                    applicationVersion: '1.1.9',
                   ),
                 ),
               ]),
@@ -178,8 +189,8 @@ class SettingsScreen extends StatelessWidget {
               Center(
                 child: Text(
                     scope.premium.unlocked
-                        ? '封筒貯金 1.1.8・プレミアム'
-                        : '封筒貯金 1.1.8・広告つきで無料提供しています',
+                        ? '封筒貯金 1.1.9・プレミアム'
+                        : '封筒貯金 1.1.9・広告つきで無料提供しています',
                     style: const TextStyle(fontSize: 12, color: Kraft.inkSoft)),
               ),
             ],

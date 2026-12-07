@@ -9,6 +9,7 @@ import 'app.dart';
 import 'feedback/rating_ask.dart';
 import 'monetization/ad_service.dart';
 import 'persistence/ledger_repository.dart';
+import 'screens/guide_screen.dart';
 import 'premium/premium_store.dart';
 import 'showcase.dart';
 import 'state/ledger_controller.dart';
@@ -55,6 +56,7 @@ Future<void> main() async {
     ads: ads,
     premium: premium,
     rating: rating,
+    guide: const GuideStore(),
     deepLinks: deepLinks,
   ));
   rating.noteLaunch();

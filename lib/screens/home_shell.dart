@@ -5,6 +5,7 @@ import '../look/kraft_paper.dart';
 import '../monetization/banner_strip.dart';
 import '../premium/premium_screen.dart';
 import 'board_screen.dart';
+import 'guide_screen.dart';
 import 'history_screen.dart';
 import 'settings_screen.dart';
 import 'trend_screen.dart';
@@ -23,6 +24,7 @@ class _HomeShellState extends State<HomeShell> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      _maybeShowGuide();
       final show = AppScope.of(context).showcase;
       if (show != null) {
         if (show.startTab != _tab) setState(() => _tab = show.startTab);
@@ -33,6 +35,20 @@ class _HomeShellState extends State<HomeShell> {
         }
       }
     });
+  }
+
+  /// はじめて（またはこの更新ではじめて）開いたときに1回だけ使い方ガイドを出す。
+  Future<void> _maybeShowGuide() async {
+    final scope = AppScope.of(context);
+    if (scope.showcase != null) return;
+    if (!await scope.guide.shouldAutoShow()) return;
+    if (!mounted) return;
+    await scope.guide.markSeen();
+    if (!mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      fullscreenDialog: true,
+      builder: (_) => const GuideScreen(),
+    ));
   }
 
   @override
