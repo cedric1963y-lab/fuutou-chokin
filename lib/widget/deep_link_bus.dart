@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 /// ホーム画面ウィジェットからの起動先（封筒ID）。
 class DeepLinkBus extends ChangeNotifier {
   String? _pendingEnvelopeId;
+  bool _pendingNewYear = false;
 
   String? get pendingEnvelopeId => _pendingEnvelopeId;
 
@@ -11,6 +12,18 @@ class DeepLinkBus extends ChangeNotifier {
     if (trimmed.isEmpty) return;
     _pendingEnvelopeId = trimmed;
     notifyListeners();
+  }
+
+  /// App Store イベント「新年の袋分け」(fuutouchokin://event/newyear)
+  void openNewYear() {
+    _pendingNewYear = true;
+    notifyListeners();
+  }
+
+  bool takeNewYear() {
+    final v = _pendingNewYear;
+    _pendingNewYear = false;
+    return v;
   }
 
   void openHome() {
