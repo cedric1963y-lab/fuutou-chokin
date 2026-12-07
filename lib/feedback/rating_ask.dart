@@ -6,9 +6,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// App Store の評価（Apple 標準の requestReview）をお願いするタイミングの管理。
 ///
-/// お願いするのは、うまくいった直後のどちらかだけ。
+/// お願いするのは、うまくいった直後のどれかだけ。
 ///  A. 2回目以降の「給料日の締め」が終わったとき（その回は全画面広告を出さない）
 ///  B. 支出を合計10件以上、3日以上に分けて記録したあと、1件記録し終えたとき
+///  C. 給料日の締めで、貯金の目標がちょうど達成になったとき（回数は問わない）
 /// 共通の条件：
 ///  - 起動3回目以降、かつ初めて使った日とは別の日
 ///  - 起動から60秒以上たっている
@@ -21,7 +22,7 @@ class RatingAsk {
   /// テスト・撮影モードでは false（何も保存せず、何も出さない）
   final bool enabled;
 
-  static const version = '1.1.7';
+  static const version = '1.1.8';
   static const minLaunches = 3;
   static const minSpends = 10;
   static const minSpendDays = 3;
@@ -81,6 +82,18 @@ class RatingAsk {
   /// 給料日の締めが終わった直後。お願いしたら true（その回は全画面広告を出さない）。
   Future<bool> afterPaydayClosed(int closingsSoFar) async {
     if (!_platformOk || closingsSoFar < minClosings) return false;
+    try {
+      final p = await SharedPreferences.getInstance();
+      if (!await _commonOk(p)) return false;
+      return await _ask(p, delay: const Duration(milliseconds: 700));
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// 貯金の目標がちょうど達成になった直後（給料日の締めのあと）。お願いしたら true。
+  Future<bool> afterGoalReached() async {
+    if (!_platformOk) return false;
     try {
       final p = await SharedPreferences.getInstance();
       if (!await _commonOk(p)) return false;

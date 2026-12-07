@@ -321,6 +321,12 @@ class LedgerController extends ChangeNotifier {
 
   List<GoalProgress> get goalProgress => ledger.goalProgress;
 
+  /// 達成ずみの目標の id（締めの前後で比べて「いま達成した」を見つける）。
+  Set<String> get reachedGoalIds => {
+        for (final p in ledger.goalProgress)
+          if (p.reached) p.goal.id,
+      };
+
   Future<SavingsGoal> addGoal({
     required String name,
     required int target,

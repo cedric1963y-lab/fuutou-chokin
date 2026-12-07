@@ -8,6 +8,7 @@ import '../look/envelope_card.dart';
 import '../look/kraft_paper.dart';
 import '../look/kraft_theme.dart';
 import 'premium_store.dart';
+import 'seasonal.dart';
 
 const _termsUrl = 'https://cedric1963y-lab.github.io/fuutou-chokin/terms.html';
 const _privacyUrl = 'https://cedric1963y-lab.github.io/fuutou-chokin/privacy.html';
@@ -31,6 +32,7 @@ class PremiumScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = AppScope.of(context).premium;
+    final season = seasonFor(seasonClock());
     return Scaffold(
       appBar: AppBar(title: const Text('プレミアム'), backgroundColor: Kraft.paper),
       body: KraftPaper(
@@ -40,12 +42,12 @@ class PremiumScreen extends StatelessWidget {
             return ListView(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
               children: [
-                const _Hero(),
+                _Hero(season: season),
                 const SizedBox(height: 16),
-                const _Feature(
+                _Feature(
                   icon: Icons.flag_outlined,
                   title: '貯金の目標',
-                  body: '「旅行 10万円」のように目標を決めると、貯金の合計から「あと◯円」と進み具合を見せます。',
+                  body: goalFeatureBody(season),
                 ),
                 const _Feature(
                   icon: Icons.bar_chart_rounded,
@@ -143,7 +145,8 @@ class RestoreButton extends StatelessWidget {
 }
 
 class _Hero extends StatelessWidget {
-  const _Hero();
+  const _Hero({required this.season});
+  final PremiumSeason season;
 
   @override
   Widget build(BuildContext context) {
@@ -154,9 +157,9 @@ class _Hero extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: Kraft.line, width: 1.2),
       ),
-      child: const Column(
+      child: Column(
         children: [
-          Row(
+          const Row(
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
@@ -167,12 +170,13 @@ class _Hero extends StatelessWidget {
               MiniEnvelope(tint: EnvelopeTint.clay, size: 46),
             ],
           ),
-          SizedBox(height: 12),
-          Text('封筒貯金 プレミアム',
+          const SizedBox(height: 12),
+          const Text('封筒貯金 プレミアム',
               style: TextStyle(fontFamily: Kraft.display, fontSize: 24)),
-          SizedBox(height: 4),
-          Text('貯めるのが、もっと楽しくなる4つの道具',
-              style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: Kraft.inkSoft)),
+          const SizedBox(height: 4),
+          Text(heroLine(season),
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: Kraft.inkSoft)),
         ],
       ),
     );

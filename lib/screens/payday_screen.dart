@@ -60,6 +60,7 @@ class _PaydayScreenState extends State<PaydayScreen> {
     final goalId = goals.length >= 2
         ? (_goalPicked ? _savingsGoalId : defaultSaveGoalId(goals))
         : defaultSaveGoalId(goals);
+    final reachedBefore = c.reachedGoalIds;
     final closed = await c.closePeriod(
       _choices!,
       early: widget.early,
@@ -76,7 +77,11 @@ class _PaydayScreenState extends State<PaydayScreen> {
     );
     nav.pop();
     // 2回目以降の締めで条件がそろえば評価のお願い（その回は全画面広告なし）
-    final asked = await scope.rating.afterPaydayClosed(c.ledger.history.length);
+    var asked = await scope.rating.afterPaydayClosed(c.ledger.history.length);
+    // 貯金の目標がこの締めで達成になったときも、うれしい瞬間として1回だけお願いする
+    if (!asked && c.reachedGoalIds.difference(reachedBefore).isNotEmpty) {
+      asked = await scope.rating.afterGoalReached();
+    }
     if (asked) return;
     // ひと区切りのあとにだけ、たまに全画面広告
     await scope.ads.maybeShowInterstitial();
