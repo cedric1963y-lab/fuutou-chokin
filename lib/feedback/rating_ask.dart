@@ -10,6 +10,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 ///  A. 2回目以降の「給料日の締め」が終わったとき（その回は全画面広告を出さない）
 ///  B. 支出を合計10件以上、3日以上に分けて記録したあと、1件記録し終えたとき
 ///  C. 給料日の締めで、貯金の目標がちょうど達成になったとき（回数は問わない）
+///  D. 給料日の締めで、残りの袋から貯金へお金を移したとき（回数は問わない）
+///  E. プレミアムの購入が完了した直後（購入の復元では出さない）
 /// 共通の条件：
 ///  - 起動3回目以降、かつ初めて使った日とは別の日
 ///  - 起動から60秒以上たっている
@@ -103,6 +105,42 @@ class RatingAsk {
     }
   }
 
+  /// 給料日の締めで、残りの袋から貯金へお金を移した直後（「◯円 を貯金しました」のあと）。
+  /// お願いしたら true（その回は全画面広告を出さない）。
+  Future<bool> afterSavedAtClosing(int movedToSavings) async {
+    if (!_platformOk || movedToSavings <= 0) return false;
+    try {
+      final p = await SharedPreferences.getInstance();
+      if (!await _commonOk(p)) return false;
+      return await _ask(p, delay: const Duration(milliseconds: 700));
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// プレミアムの購入が完了した直後。うれしい瞬間なので、
+  /// 「起動3回目以降」「初めて使った日とは別の日」「起動から60秒」は求めない。
+  /// 「同じバージョンで1回まで」と「全画面広告から2分」は守る。
+  Future<bool> afterPremiumPurchased() async {
+    if (!_platformOk) return false;
+    try {
+      final p = await SharedPreferences.getInstance();
+      final ok = shouldAsk(
+        now: DateTime.now(),
+        openedAt: _openedAt,
+        launches: p.getInt(_kLaunches) ?? 0,
+        firstDay: p.getString(_kFirstDay),
+        askedFor: p.getString(_kAskedFor),
+        lastInterstitialMs: p.getInt(_kLastInterstitial),
+        strongMoment: true,
+      );
+      if (!ok) return false;
+      return await _ask(p, delay: const Duration(milliseconds: 1500));
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<bool> _commonOk(SharedPreferences p) async {
     return shouldAsk(
       now: DateTime.now(),
@@ -122,11 +160,14 @@ class RatingAsk {
     required String? firstDay,
     required String? askedFor,
     required int? lastInterstitialMs,
+    bool strongMoment = false,
   }) {
     if (askedFor == version) return false;
-    if (launches < minLaunches) return false;
-    if (firstDay == null || firstDay == _day(now)) return false;
-    if (openedAt == null || now.difference(openedAt) < warmUp) return false;
+    if (!strongMoment) {
+      if (launches < minLaunches) return false;
+      if (firstDay == null || firstDay == _day(now)) return false;
+      if (openedAt == null || now.difference(openedAt) < warmUp) return false;
+    }
     if (lastInterstitialMs != null &&
         now.difference(
               DateTime.fromMillisecondsSinceEpoch(lastInterstitialMs),

@@ -49,6 +49,8 @@ Future<void> main() async {
   // プレミアム（広告なし）ならバナーも全画面広告も止める
   premium.addListener(() => ads.adFree = premium.unlocked);
   const rating = RatingAsk();
+  // プレミアムの購入が完了した直後に、評価のお願い（同じバージョンで1回まで）
+  premium.onFreshPurchase = () => unawaited(rating.afterPremiumPurchased());
 
   unawaited(HomeWidgetSync.ensureConfigured());
   unawaited(_wireWidgetLaunches(deepLinks));

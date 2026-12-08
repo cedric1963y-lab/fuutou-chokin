@@ -21,6 +21,13 @@ class PremiumStore extends ChangeNotifier {
   /// App Store から価格を読めないときの表示
   static const fallbackPrice = '¥300';
 
+  /// この起動中に、新しく購入が完了した回数（購入の復元は数えない）。
+  /// 評価のお願い（購入直後のうれしい瞬間）に使う。
+  int freshPurchases = 0;
+
+  /// 新しく購入が完了したとき（承認待ちのあとで完了したときも）に呼ぶ。
+  void Function()? onFreshPurchase;
+
   bool _unlocked;
   bool _started = false;
   bool _busy = false;
@@ -142,6 +149,11 @@ class PremiumStore extends ChangeNotifier {
           notifyListeners();
           _finish(PremiumResult.pending);
         case PurchaseStatus.purchased:
+          final fresh = !_unlocked;
+          if (fresh) freshPurchases++;
+          await _grant();
+          if (fresh) onFreshPurchase?.call();
+          _finish(PremiumResult.unlocked);
         case PurchaseStatus.restored:
           await _grant();
           _finish(PremiumResult.unlocked);
