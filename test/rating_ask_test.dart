@@ -34,4 +34,38 @@ void main() {
   test('テストでは締めの後でも出さない（広告はいつも通り）', () async {
     expect(await const RatingAsk().afterPaydayClosed(5), isFalse);
   });
+
+  group('うれしい瞬間の追加（購入直後・貯金できた締め）', () {
+    bool strong({
+      DateTime? openedAt,
+      int launches = 1,
+      String? firstDay = '2026-11-02',
+      String? askedFor,
+      int? lastAd,
+    }) =>
+        RatingAsk.shouldAsk(
+          now: now,
+          openedAt: openedAt,
+          launches: launches,
+          firstDay: firstDay,
+          askedFor: askedFor,
+          lastInterstitialMs: lastAd,
+          strongMoment: true,
+        );
+
+    test('購入直後は、初日・起動1回・起動直後でもお願いできる', () {
+      expect(strong(), isTrue);
+    });
+    test('購入直後でも、同じバージョンでお願い済みなら出さない', () {
+      expect(strong(askedFor: RatingAsk.version), isFalse);
+    });
+    test('購入直後でも、全画面広告の2分以内は出さない', () {
+      final ms = now.subtract(const Duration(seconds: 50)).millisecondsSinceEpoch;
+      expect(strong(lastAd: ms), isFalse);
+    });
+    test('テストでは貯金できた締め・購入直後でも出さない', () async {
+      expect(await const RatingAsk().afterSavedAtClosing(3000), isFalse);
+      expect(await const RatingAsk().afterPremiumPurchased(), isFalse);
+    });
+  });
 }

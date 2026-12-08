@@ -82,6 +82,10 @@ class _PaydayScreenState extends State<PaydayScreen> {
     if (!asked && c.reachedGoalIds.difference(reachedBefore).isNotEmpty) {
       asked = await scope.rating.afterGoalReached();
     }
+    // 残りの袋から貯金へ移せた締めも、うれしい瞬間として1回だけお願いする
+    if (!asked && closed.movedToSavings > 0) {
+      asked = await scope.rating.afterSavedAtClosing(closed.movedToSavings);
+    }
     if (asked) return;
     // ひと区切りのあとにだけ、たまに全画面広告
     await scope.ads.maybeShowInterstitial();
