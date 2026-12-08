@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -6,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:home_widget/home_widget.dart';
 
 import 'app.dart';
+import 'domain/new_year_event.dart';
 import 'feedback/rating_ask.dart';
 import 'monetization/ad_service.dart';
 import 'persistence/ledger_repository.dart';
@@ -50,6 +52,7 @@ Future<void> main() async {
 
   unawaited(HomeWidgetSync.ensureConfigured());
   unawaited(_wireWidgetLaunches(deepLinks));
+  _wireEventLinks(deepLinks);
 
   runApp(FuutouApp(
     controller: controller,
@@ -82,4 +85,27 @@ Future<void> _wireWidgetLaunches(DeepLinkBus bus) async {
     debugPrint('widget initial launch: $e');
   }
   HomeWidget.widgetClicked.listen(handle);
+}
+
+/// App Store イベントの「開く」(fuutouchokin://event/newyear) を受ける。
+/// 起動中に開いたとき（didPushRouteInformation）と、リンクから起動したときの両方に対応。
+void _wireEventLinks(DeepLinkBus bus) {
+  if (NewYearEvent.isEventRoute(PlatformDispatcher.instance.defaultRouteName)) {
+    bus.openNewYear();
+  }
+  WidgetsBinding.instance.addObserver(EventLinkObserver(bus));
+}
+
+class EventLinkObserver with WidgetsBindingObserver {
+  EventLinkObserver(this.bus);
+  final DeepLinkBus bus;
+
+  @override
+  Future<bool> didPushRouteInformation(RouteInformation routeInformation) async {
+    if (NewYearEvent.isEventLink(routeInformation.uri)) {
+      bus.openNewYear();
+      return true;
+    }
+    return false;
+  }
 }

@@ -6,7 +6,9 @@ import '../domain/yen.dart';
 import '../look/envelope_card.dart';
 import '../look/kraft_theme.dart';
 import '../premium/premium_nudge.dart';
+import '../domain/new_year_event.dart';
 import 'envelope_editor_screen.dart';
+import 'new_year_screen.dart';
 import 'payday_screen.dart';
 import 'spend_sheet.dart';
 import '../widget/deep_link_bus.dart';
@@ -80,9 +82,13 @@ class _BoardScreenState extends State<BoardScreen> {
   void _onDeepLink() {
     if (!mounted) return;
     final scope = AppScope.of(context);
+    if (scope.controller.needsSetup || !scope.controller.loaded) return;
+    if (scope.deepLinks.takeNewYear()) {
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NewYearScreen()));
+      return;
+    }
     final id = scope.deepLinks.takeEnvelopeId();
     if (id == null) return;
-    if (scope.controller.needsSetup || !scope.controller.loaded) return;
     if (scope.controller.ledger.byId(id) == null) return;
     openSpendSheet(context, envelopeId: id);
   }
@@ -153,6 +159,15 @@ class _BoardScreenState extends State<BoardScreen> {
                   SliverToBoxAdapter(
                     child: _PaydayHeader(ledger: l, today: c.today),
                   ),
+                  if (NewYearEvent.phaseAt(c.today) == NewYearPhase.live)
+                    SliverToBoxAdapter(
+                      child: NewYearBanner(
+                        progress: NewYearEvent.progress(l),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(builder: (_) => const NewYearScreen()),
+                        ),
+                      ),
+                    ),
                   const SliverToBoxAdapter(child: PremiumNudge()),
                   if (c.paydayDue)
                     SliverToBoxAdapter(
