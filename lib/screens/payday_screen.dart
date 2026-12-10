@@ -9,6 +9,7 @@ import '../look/envelope_card.dart';
 import '../look/goal_choice.dart';
 import '../look/kraft_paper.dart';
 import '../look/kraft_theme.dart';
+import '../premium/premium_moments.dart';
 
 /// 給料日の締め。袋ごとに「繰り越す」か「貯金へ」を選ぶ。
 class PaydayScreen extends StatefulWidget {
@@ -87,6 +88,18 @@ class _PaydayScreenState extends State<PaydayScreen> {
       asked = await scope.rating.afterSavedAtClosing(closed.movedToSavings);
     }
     if (asked) return;
+    // 評価のお願いが出なかったときだけ、プレミアムの案内シート（まれに・閉じるのは自由）。
+    // 出したときは、その回は全画面広告を出さない
+    if (nav.mounted && nav.overlay?.context.mounted == true) {
+      final invited = await scope.moments.invite(
+        nav.overlay!.context,
+        MomentKind.payday,
+        unlocked: scope.premium.unlocked,
+        moved: closed.movedToSavings,
+        first: c.ledger.history.length <= 1,
+      );
+      if (invited) return;
+    }
     // ひと区切りのあとにだけ、たまに全画面広告
     await scope.ads.maybeShowInterstitial();
   }

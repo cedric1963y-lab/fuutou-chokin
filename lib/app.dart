@@ -4,6 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'feedback/rating_ask.dart';
 import 'look/kraft_theme.dart';
 import 'monetization/ad_service.dart';
+import 'premium/premium_moments.dart';
 import 'premium/premium_store.dart';
 import 'screens/guide_screen.dart';
 import 'screens/home_shell.dart';
@@ -21,6 +22,7 @@ class AppScope extends InheritedWidget {
     required this.premium,
     this.showcase,
     this.rating = const RatingAsk(enabled: false),
+    this.moments = const PremiumMoments(enabled: false),
     this.guide = const GuideStore(enabled: false),
     required this.deepLinks,
     required super.child,
@@ -31,6 +33,7 @@ class AppScope extends InheritedWidget {
   final PremiumStore premium;
   final Showcase? showcase;
   final RatingAsk rating;
+  final PremiumMoments moments;
   final GuideStore guide;
   final DeepLinkBus deepLinks;
 
@@ -53,6 +56,7 @@ class FuutouApp extends StatelessWidget {
     required this.premium,
     this.showcase,
     this.rating = const RatingAsk(enabled: false),
+    this.moments = const PremiumMoments(enabled: false),
     this.guide = const GuideStore(enabled: false),
     DeepLinkBus? deepLinks,
   }) : deepLinks = deepLinks ?? DeepLinkBus();
@@ -62,6 +66,7 @@ class FuutouApp extends StatelessWidget {
   final PremiumStore premium;
   final Showcase? showcase;
   final RatingAsk rating;
+  final PremiumMoments moments;
   final GuideStore guide;
   final DeepLinkBus deepLinks;
 
@@ -73,6 +78,7 @@ class FuutouApp extends StatelessWidget {
       premium: premium,
       showcase: showcase,
       rating: rating,
+      moments: moments,
       guide: guide,
       deepLinks: deepLinks,
       child: MaterialApp(

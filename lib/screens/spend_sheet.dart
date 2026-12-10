@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app.dart';
+import '../premium/premium_moments.dart';
 import '../domain/goals.dart';
 import '../domain/ledger.dart';
 import '../domain/yen.dart';
@@ -38,6 +39,7 @@ Future<void> openSpendSheet(
       premium: scope.premium,
       showcase: scope.showcase,
       rating: scope.rating,
+      moments: scope.moments,
       deepLinks: scope.deepLinks,
       child: _SpendSheet(
         envelopeId:
@@ -108,7 +110,16 @@ Future<void> openSpendSheet(
   );
   // 新しく記録し終えたときだけ（修正・削除は数えない）。シートは閉じたあと。
   if (editing == null && editingAddition == null && saved.spend != null) {
-    await scope.rating.afterSpendSaved(saved.spend!.on);
+    final asked = await scope.rating.afterSpendSaved(saved.spend!.on);
+    // 評価のお願いが出なかったときだけ、記録が続いている人にプレミアムの案内（まれに）
+    if (!asked && context.mounted) {
+      await scope.moments.invite(
+        context,
+        MomentKind.spendMilestone,
+        unlocked: scope.premium.unlocked,
+        delay: const Duration(milliseconds: 1500),
+      );
+    }
   }
 }
 

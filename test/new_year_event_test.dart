@@ -118,6 +118,6 @@ void main() {
   });
 
   test('RatingAsk のバージョンを更新済み', () {
-    expect(RatingAsk.version, '1.2.1');
+    expect(RatingAsk.version, '1.2.2');
   });
 }

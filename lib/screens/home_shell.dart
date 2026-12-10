@@ -3,7 +3,10 @@ import 'package:flutter/material.dart';
 import '../app.dart';
 import '../look/kraft_paper.dart';
 import '../monetization/banner_strip.dart';
+import '../look/kraft_theme.dart';
+import '../premium/premium_moments.dart';
 import '../premium/premium_screen.dart';
+import '../premium/seasonal.dart';
 import 'board_screen.dart';
 import 'guide_screen.dart';
 import 'history_screen.dart';
@@ -30,6 +33,27 @@ class _HomeShellState extends State<HomeShell> {
         if (show.startTab != _tab) setState(() => _tab = show.startTab);
         if (show.scene == 'premium') {
           Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PremiumScreen()));
+        } else if (show.scene.startsWith('invite')) {
+          // 撮影・確認用（デバッグのみ）：案内シートの見た目
+          final kind = switch (show.scene) {
+            'invite-spend' => MomentKind.spendMilestone,
+            'invite-env' => MomentKind.envelopeAdded,
+            _ => MomentKind.payday,
+          };
+          final copy = PremiumMoments.copyFor(
+            kind,
+            season: seasonFor(seasonClock()),
+            moved: 12000,
+          );
+          showModalBottomSheet<InviteChoice>(
+            context: context,
+            useSafeArea: true,
+            backgroundColor: Kraft.card,
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+            ),
+            builder: (_) => PremiumInviteSheet(title: copy.title, body: copy.body),
+          );
         } else if (show.scene == 'trend') {
           Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const TrendScreen()));
         }
