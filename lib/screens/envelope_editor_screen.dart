@@ -7,6 +7,7 @@ import '../domain/yen.dart';
 import '../look/envelope_card.dart';
 import '../look/kraft_paper.dart';
 import '../look/kraft_theme.dart';
+import '../premium/premium_moments.dart';
 
 /// 袋の追加・予算・色・並び順。閉じるときに、変更があればたまに全画面広告。
 class EnvelopeEditorScreen extends StatefulWidget {
@@ -20,12 +21,16 @@ class _EnvelopeEditorScreenState extends State<EnvelopeEditorScreen> {
   bool _changed = false;
   late final AppScope _scope;
   bool _scoped = false;
+  late final NavigatorState _nav;
+  int _startCount = 0;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (!_scoped) {
       _scope = AppScope.of(context);
+      _nav = Navigator.of(context);
+      _startCount = _scope.controller.ledger.envelopes.length;
       _scoped = true;
       _scope.controller.addListener(_markChanged);
       // 閉じたときに出す可能性があるので、ここで全画面広告を読み込んでおく
@@ -38,12 +43,23 @@ class _EnvelopeEditorScreenState extends State<EnvelopeEditorScreen> {
   @override
   void dispose() {
     _scope.controller.removeListener(_markChanged);
+    final added = _scope.controller.ledger.envelopes.length > _startCount;
     if (_changed) {
       // 画面を閉じたあと（支出の入力中ではない）にだけ要求する
-      Future<void>.delayed(
-        const Duration(milliseconds: 350),
-        _scope.ads.maybeShowInterstitial,
-      );
+      final scope = _scope;
+      final nav = _nav;
+      Future<void>.delayed(const Duration(milliseconds: 350), () async {
+        // 袋を足したときは、まれにプレミアムの案内シート（出したら全画面広告は出さない）
+        if (added && nav.mounted && nav.overlay?.context.mounted == true) {
+          final invited = await scope.moments.invite(
+            nav.overlay!.context,
+            MomentKind.envelopeAdded,
+            unlocked: scope.premium.unlocked,
+          );
+          if (invited) return;
+        }
+        await scope.ads.maybeShowInterstitial();
+      });
     }
     super.dispose();
   }

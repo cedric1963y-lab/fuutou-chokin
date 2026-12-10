@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:in_app_review/in_app_review.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'moment_gate.dart';
+
 /// App Store の評価（Apple 標準の requestReview）をお願いするタイミングの管理。
 ///
 /// お願いするのは、うまくいった直後のどれかだけ。
@@ -17,6 +19,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 ///  - 起動から60秒以上たっている
 ///  - 全画面広告から2分以上あいている
 ///  - 1つのバージョンにつき1回まで（年3回までの制限は iOS 側でかかる）
+///  - 同じ起動のうちにプレミアムの案内シートが出ていたら出さない（次の機会に回す）。
+///    購入が完了した直後（E）だけは、この制限なし
 /// 独自の前置きや「★5を」などの文言は出さない。
 class RatingAsk {
   const RatingAsk({this.enabled = true});
@@ -24,7 +28,7 @@ class RatingAsk {
   /// テスト・撮影モードでは false（何も保存せず、何も出さない）
   final bool enabled;
 
-  static const version = '1.2.1';
+  static const version = '1.2.2';
   static const minLaunches = 3;
   static const minSpends = 10;
   static const minSpendDays = 3;
@@ -63,9 +67,9 @@ class RatingAsk {
     } catch (_) {}
   }
 
-  /// 支出を新しく記録し終えた（入力シートが閉じた）あと。
-  Future<void> afterSpendSaved(DateTime spentOn) async {
-    if (!_platformOk) return;
+  /// 支出を新しく記録し終えた（入力シートが閉じた）あと。お願いしたら true。
+  Future<bool> afterSpendSaved(DateTime spentOn) async {
+    if (!_platformOk) return false;
     try {
       final p = await SharedPreferences.getInstance();
       final count = (p.getInt(_kSpendCount) ?? 0) + 1;
@@ -75,10 +79,12 @@ class RatingAsk {
         days.add(_day(spentOn));
         await p.setStringList(_kSpendDays, days.toList());
       }
-      if (count < minSpends || days.length < minSpendDays) return;
-      if (!await _commonOk(p)) return;
-      await _ask(p, delay: const Duration(milliseconds: 1200));
-    } catch (_) {}
+      if (count < minSpends || days.length < minSpendDays) return false;
+      if (!await _commonOk(p)) return false;
+      return await _ask(p, delay: const Duration(milliseconds: 1200));
+    } catch (_) {
+      return false;
+    }
   }
 
   /// 給料日の締めが終わった直後。お願いしたら true（その回は全画面広告を出さない）。
@@ -149,6 +155,7 @@ class RatingAsk {
       firstDay: p.getString(_kFirstDay),
       askedFor: p.getString(_kAskedFor),
       lastInterstitialMs: p.getInt(_kLastInterstitial),
+      inviteShownThisSession: MomentGate.inviteShown,
     );
   }
 
@@ -161,8 +168,10 @@ class RatingAsk {
     required String? askedFor,
     required int? lastInterstitialMs,
     bool strongMoment = false,
+    bool inviteShownThisSession = false,
   }) {
     if (askedFor == version) return false;
+    if (inviteShownThisSession) return false;
     if (!strongMoment) {
       if (launches < minLaunches) return false;
       if (firstDay == null || firstDay == _day(now)) return false;
@@ -182,6 +191,7 @@ class RatingAsk {
     final store = InAppReview.instance;
     if (!await store.isAvailable()) return false;
     await p.setString(_kAskedFor, version);
+    MomentGate.reviewAsked = true;
     await Future<void>.delayed(delay);
     await store.requestReview();
     return true;
