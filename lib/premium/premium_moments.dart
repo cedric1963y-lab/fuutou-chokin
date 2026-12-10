@@ -134,7 +134,7 @@ class PremiumMoments {
         }
         return (
           title: '新しい期間のはじまりです',
-          body: '月ごとのグラフで、袋ごとの支出と予算の移り変わりを見くらべられます。',
+          body: '月ごとのグラフで、袋ごとの支出と予算の移り変わりを\n見くらべられます。',
         );
       case MomentKind.spendMilestone:
         return (
@@ -142,7 +142,7 @@ class PremiumMoments {
           body: 'たまった記録は、CSVにしてExcelや家計簿ソフトへ移せます。月ごとのグラフも見られます。',
         );
       case MomentKind.envelopeAdded:
-        return (title: '袋が整ってきました', body: '月ごとのグラフで、袋ごとの支出と予算の推移を見くらべられます。');
+        return (title: '袋が整ってきました', body: '月ごとのグラフで、袋ごとの支出と予算の推移を\n見くらべられます。');
     }
   }
 
@@ -247,7 +247,7 @@ class PremiumInviteSheet extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             const Text(
-              'プレミアム（買い切り）：貯金の目標・月ごとのグラフ・\nCSV書き出し・広告なし。今ある機能は、そのまま使えます。',
+              'プレミアム（買い切り）\n貯金の目標・月ごとのグラフ・CSV書き出し・広告なし\n今ある機能は、そのまま使えます。',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 12, height: 1.5, color: Kraft.inkSoft),
             ),

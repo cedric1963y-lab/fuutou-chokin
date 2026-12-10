@@ -251,6 +251,7 @@ void main() {
       expect(find.text('はじめての袋分け、おつかれさまでした'), findsOneWidget);
       expect(find.text('くわしく見る'), findsOneWidget);
       expect(find.text('あとで'), findsOneWidget);
+      await tester.ensureVisible(find.text('あとで'));
       await tester.tap(find.text('あとで'));
       await tester.pumpAndSettle();
       expect(await f, isTrue);
@@ -295,6 +296,7 @@ void main() {
         delay: Duration.zero,
       );
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('くわしく見る'));
       await tester.tap(find.text('くわしく見る'));
       await tester.pumpAndSettle();
       expect(find.text('貯金の目標'), findsWidgets);
@@ -307,6 +309,7 @@ void main() {
         testMode: true,
       ).invite(ctx, MomentKind.payday, unlocked: false, delay: Duration.zero);
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('今後は表示しない'));
       await tester.tap(find.text('今後は表示しない'));
       await tester.pumpAndSettle();
       expect(await f, isTrue);
