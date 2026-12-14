@@ -211,6 +211,6 @@ String? premiumResultText(PremiumResult r, {bool restoring = false}) => switch (
       PremiumResult.cancelled => null,
       PremiumResult.failed => '購入を完了できませんでした。時間をおいてもう一度お試しください',
       PremiumResult.notFound => '復元できる購入が見つかりませんでした',
-      PremiumResult.unavailable => 'App Store につながりません。通信状態を確認してください',
+      PremiumResult.unavailable => 'App Store につながりません。通信状態やiPhoneの購入設定をご確認ください',
       PremiumResult.busy => null,
     };

@@ -10,6 +10,7 @@ import '../premium/csv_share.dart';
 import '../premium/premium_screen.dart';
 import '../look/goal_choice.dart';
 import '../premium/seasonal.dart';
+import 'envelope_history_screen.dart';
 import 'goals_screen.dart';
 import 'spend_sheet.dart';
 import 'trend_screen.dart';
@@ -55,6 +56,7 @@ class HistoryScreen extends StatelessWidget {
                 '今の期間 ${md(l.periodStart)}〜${md(l.periodEnd)}',
                 trailing: '支出 ${yen(l.spentThisPeriod)}',
               ),
+              _EnvelopeChips(ledger: l),
               if (lines.isEmpty)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 18),
@@ -83,7 +85,12 @@ class HistoryScreen extends StatelessWidget {
               const SizedBox(height: 18),
               if (l.history.isNotEmpty) const _SectionTitle('締めた期間'),
               for (var i = 0; i < l.history.length; i++)
-                _ClosedCard(period: l.history[i], ledger: l, expanded: i == 0),
+                _ClosedCard(
+                  period: l.history[i],
+                  ledger: l,
+                  expanded: i == 0,
+                  periodIndex: i + 1,
+                ),
             ],
           ),
         );
@@ -184,6 +191,59 @@ class _SectionTitle extends StatelessWidget {
   }
 }
 
+/// 袋ごとの使った一覧への入口（今の期間の上に並べる）。
+class _EnvelopeChips extends StatelessWidget {
+  const _EnvelopeChips({required this.ledger});
+  final Ledger ledger;
+
+  @override
+  Widget build(BuildContext context) {
+    final envs = ledger.spendingEnvelopes.toList();
+    if (envs.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(4, 0, 4, 6),
+            child: Text(
+              '袋ごとに見る',
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: Kraft.inkSoft,
+              ),
+            ),
+          ),
+          SizedBox(
+            height: 40,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                for (final e in envs)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ActionChip(
+                      avatar: MiniEnvelope(tint: e.tint, size: 20),
+                      label: Text(e.name),
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              EnvelopeHistoryScreen(envelopeId: e.id),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _SpendTile extends StatelessWidget {
   const _SpendTile({required this.spend, required this.ledger});
   final Spend spend;
@@ -270,10 +330,32 @@ class _ClosedCard extends StatelessWidget {
     required this.period,
     required this.ledger,
     this.expanded = false,
+    this.periodIndex = 1,
   });
   final ClosedPeriod period;
   final Ledger ledger;
   final bool expanded;
+
+  /// l.history の何番目か（1 = ひとつ前に締めた期）
+  final int periodIndex;
+
+  VoidCallback? _openFor(BuildContext context, EnvelopeResult r) {
+    Envelope? env;
+    for (final e in ledger.envelopes) {
+      if (e.name == r.name) {
+        env = e;
+        break;
+      }
+    }
+    if (env == null) return null;
+    final id = env.id;
+    return () => Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            EnvelopeHistoryScreen(envelopeId: id, periodIndex: periodIndex),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -295,48 +377,65 @@ class _ClosedCard extends StatelessWidget {
           ),
           childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
           children: [
+            const Padding(
+              padding: EdgeInsets.only(bottom: 2),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  '袋をタップすると、その袋の使った一覧が見られます',
+                  style: TextStyle(fontSize: 12, color: Kraft.inkSoft),
+                ),
+              ),
+            ),
             for (final r in period.results)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 5),
-                child: Row(
-                  children: [
-                    MiniEnvelope(tint: r.tint, size: 24, savings: r.isSavings),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        r.name,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
+                child: InkWell(
+                  onTap: _openFor(context, r),
+                  child: Row(
+                    children: [
+                      MiniEnvelope(
+                        tint: r.tint,
+                        size: 24,
+                        savings: r.isSavings,
                       ),
-                    ),
-                    Text(
-                      r.added != 0
-                          ? '追加 ${yen(r.added, sign: true)}・使った ${yen(r.spent)}'
-                          : '使った ${yen(r.spent)}',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: r.added != 0 ? Kraft.leaf : Kraft.inkSoft,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    SizedBox(
-                      width: 92,
-                      child: Text(
-                        r.isSavings
-                            ? yen(r.leftover)
-                            : '${yen(r.leftover)} ${_tag(r.action, r.leftover)}',
-                        textAlign: TextAlign.right,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                          color: r.leftover < 0
-                              ? Kraft.stamp
-                              : (r.action == Leftover.save
-                                    ? Kraft.leaf
-                                    : Kraft.ink),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          r.name,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
                         ),
                       ),
-                    ),
-                  ],
+                      Text(
+                        r.added != 0
+                            ? '追加 ${yen(r.added, sign: true)}・使った ${yen(r.spent)}'
+                            : '使った ${yen(r.spent)}',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: r.added != 0 ? Kraft.leaf : Kraft.inkSoft,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      SizedBox(
+                        width: 92,
+                        child: Text(
+                          r.isSavings
+                              ? yen(r.leftover)
+                              : '${yen(r.leftover)} ${_tag(r.action, r.leftover)}',
+                          textAlign: TextAlign.right,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: r.leftover < 0
+                                ? Kraft.stamp
+                                : (r.action == Leftover.save
+                                      ? Kraft.leaf
+                                      : Kraft.ink),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             if (period.additions.isNotEmpty) ...[

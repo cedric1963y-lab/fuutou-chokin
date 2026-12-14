@@ -9,6 +9,7 @@ import '../domain/yen.dart';
 import '../look/envelope_card.dart';
 import '../look/goal_choice.dart';
 import '../look/kraft_theme.dart';
+import 'envelope_history_screen.dart';
 
 /// 支出の記録（新規）または修正。ここでは広告を出さない。
 /// [addition] が true なら、最初から「＋追加（臨時収入）」の入力になる。
@@ -297,7 +298,9 @@ class _SpendSheetState extends State<_SpendSheet> {
     final showGoalPick = env.isSavings && l.goals.length >= 2;
     final selectedGoalId = !showGoalPick
         ? null
-        : (_goalPicked ? _goalId : (_adding ? defaultSaveGoalId(l.goals) : null));
+        : (_goalPicked
+              ? _goalId
+              : (_adding ? defaultSaveGoalId(l.goals) : null));
     // 編集中の記録をいったん除いた「いまの残り」
     var leftNow = l.balanceOf(env);
     if (widget.editing?.envelopeId == env.id) leftNow += widget.editing!.amount;
@@ -337,6 +340,22 @@ class _SpendSheetState extends State<_SpendSheet> {
                         ),
                       ),
                     ),
+                    if (!_locked)
+                      TextButton.icon(
+                        icon: const Icon(Icons.receipt_long_outlined, size: 18),
+                        label: const Text('この袋の履歴'),
+                        onPressed: () {
+                          final nav = Navigator.of(context);
+                          final id = env.id;
+                          nav.pop();
+                          nav.push(
+                            MaterialPageRoute<void>(
+                              builder: (_) =>
+                                  EnvelopeHistoryScreen(envelopeId: id),
+                            ),
+                          );
+                        },
+                      ),
                     if (_locked)
                       IconButton(
                         tooltip: '消す',
