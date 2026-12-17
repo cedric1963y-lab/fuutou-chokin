@@ -38,12 +38,32 @@ struct FuutouWidgetEntryView: View {
         gridView(count: 4, columns: 2)
       case .systemLarge:
         gridView(count: 9, columns: 3)
+      case .accessoryRectangular:
+        LockRectangularView(envelope: pickSmall())
+      case .accessoryCircular:
+        LockCircularView(envelope: pickSmall())
+      case .accessoryInline:
+        LockInlineView(envelope: pickSmall())
       default:
         gridView(count: 4, columns: 2)
       }
     }
     .containerBackground(for: .widget) {
-      Kraft.paper
+      if isAccessory {
+        Color.clear
+      } else {
+        Kraft.paper
+      }
+    }
+    .widgetURL(isAccessory ? envelopeURL(pickSmall().id) : nil)
+  }
+
+  private var isAccessory: Bool {
+    switch family {
+    case .accessoryRectangular, .accessoryCircular, .accessoryInline:
+      return true
+    default:
+      return false
     }
   }
 
@@ -144,7 +164,103 @@ struct FuutouEnvelopesWidget: Widget {
       FuutouWidgetEntryView(entry: entry)
     }
     .configurationDisplayName("封筒ののこり")
-    .description("封筒ごとの残高をホーム画面に表示します。小・中・大で 1・4・9 枚まで。")
-    .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+    .description("封筒ごとの残高をホーム画面とロック画面に表示します。ホーム画面は小・中・大で 1・4・9 枚まで。")
+    .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular, .accessoryCircular, .accessoryInline])
+  }
+}
+
+// MARK: - ロック画面ウィジェット（横長・丸型・1行表示）
+
+func lockStatusLabel(_ env: WidgetEnvelope) -> String {
+  env.savings ? "たまっている" : (env.left < 0 ? "使いすぎ" : "のこり")
+}
+
+func lockRatio(_ env: WidgetEnvelope) -> Double {
+  if env.funded <= 0 { return env.left > 0 ? 1 : 0 }
+  return min(max(Double(env.left) / Double(max(env.funded, 1)), 0), 1)
+}
+
+/// 丸型用の短い金額表記（例: ¥18,420 → 1.8万、¥122,300 → 12万）
+func lockCompactAmount(_ value: Int) -> String {
+  let sign = value < 0 ? "-" : ""
+  let v = abs(value)
+  if v < 10000 { return sign + "¥" + String(v) }
+  let man = Double(v) / 10000
+  if man < 10 {
+    let t = (man * 10).rounded() / 10
+    return sign + (t == t.rounded() ? String(Int(t)) : String(format: "%.1f", t)) + "万"
+  }
+  return sign + String(Int(man.rounded())) + "万"
+}
+
+struct LockRectangularView: View {
+  let envelope: WidgetEnvelope
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 1) {
+      HStack(spacing: 3) {
+        Image(systemName: "envelope.fill")
+          .font(.system(size: 10, weight: .semibold))
+        Text(envelope.name)
+          .font(.system(size: 12, weight: .semibold))
+          .lineLimit(1)
+        Text(lockStatusLabel(envelope))
+          .font(.system(size: 10))
+          .lineLimit(1)
+      }
+      .widgetAccentable()
+      Text(envelope.leftLabel)
+        .font(.system(size: 18, weight: .bold, design: .rounded))
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+      if envelope.savings {
+        Text("貯金の封筒")
+          .font(.system(size: 10))
+          .lineLimit(1)
+      } else {
+        ProgressView(value: lockRatio(envelope))
+          .progressViewStyle(.linear)
+      }
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+  }
+}
+
+struct LockCircularView: View {
+  let envelope: WidgetEnvelope
+
+  var body: some View {
+    if envelope.savings {
+      ZStack {
+        AccessoryWidgetBackground()
+        VStack(spacing: 0) {
+          Image(systemName: "envelope.fill")
+            .font(.system(size: 11, weight: .semibold))
+          Text(lockCompactAmount(envelope.left))
+            .font(.system(size: 13, weight: .bold, design: .rounded))
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+        }
+        .padding(4)
+      }
+    } else {
+      Gauge(value: lockRatio(envelope)) {
+        Image(systemName: "envelope.fill")
+      } currentValueLabel: {
+        Text(lockCompactAmount(envelope.left))
+          .font(.system(size: 12, weight: .bold, design: .rounded))
+          .lineLimit(1)
+          .minimumScaleFactor(0.5)
+      }
+      .gaugeStyle(.accessoryCircularCapacity)
+    }
+  }
+}
+
+struct LockInlineView: View {
+  let envelope: WidgetEnvelope
+
+  var body: some View {
+    Text("\(envelope.name) \(lockStatusLabel(envelope)) \(envelope.leftLabel)")
   }
 }
