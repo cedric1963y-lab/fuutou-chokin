@@ -133,7 +133,9 @@ class _EnvelopeEditorScreenState extends State<EnvelopeEditorScreen> {
                           ),
                           subtitle: Text(
                             e.isSavings
-                                ? '貯金の袋・毎月 ${yen(e.budget)}'
+                                ? (e.budget == 0
+                                      ? '貯金の袋・毎月は入れない'
+                                      : '貯金の袋・毎月 ${yen(e.budget)}')
                                 : '予算 ${yen(e.budget)}'
                                       '${e.carried != 0 ? '・繰越 ${yen(e.carried, sign: true)}' : ''}'
                                       '${l.addedIn(e) != 0 ? '・今期の追加 ${yen(l.addedIn(e), sign: true)}' : ''}',
@@ -180,6 +182,7 @@ class _EnvelopeFormState extends State<_EnvelopeForm> {
   late final TextEditingController _name;
   late final TextEditingController _budget;
   late EnvelopeTint _tint;
+  bool _savings = false;
 
   @override
   void initState() {
@@ -188,6 +191,7 @@ class _EnvelopeFormState extends State<_EnvelopeForm> {
     _name = TextEditingController(text: e?.name ?? '');
     _budget = TextEditingController(text: e == null ? '' : '${e.budget}');
     _tint = e?.tint ?? EnvelopeTint.kraft;
+    _savings = e?.isSavings ?? false;
   }
 
   @override
@@ -205,7 +209,12 @@ class _EnvelopeFormState extends State<_EnvelopeForm> {
     if (name.isEmpty) return;
     final e = widget.envelope;
     if (e == null) {
-      await c.addEnvelope(name: name, budget: budget, tint: _tint);
+      await c.addEnvelope(
+        name: name,
+        budget: budget,
+        tint: _tint,
+        isSavings: _savings,
+      );
     } else {
       await c.updateEnvelope(e, name: name, budget: budget, tint: _tint);
     }
@@ -265,7 +274,8 @@ class _EnvelopeFormState extends State<_EnvelopeForm> {
                     ),
                   ),
                   const Spacer(),
-                  if (!isNew && !e.isSavings)
+                  if (!isNew &&
+                      AppScope.of(context).controller.ledger.canRemove(e))
                     TextButton.icon(
                       onPressed: _delete,
                       icon: const Icon(
@@ -279,6 +289,30 @@ class _EnvelopeFormState extends State<_EnvelopeForm> {
                     ),
                 ],
               ),
+              if (isNew) ...[
+                const SizedBox(height: 4),
+                SegmentedButton<bool>(
+                  segments: const [
+                    ButtonSegment(value: false, label: Text('使う袋')),
+                    ButtonSegment(
+                      value: true,
+                      label: Text('貯金の袋'),
+                      icon: Icon(Icons.savings_outlined, size: 18),
+                    ),
+                  ],
+                  selected: {_savings},
+                  onSelectionChanged: (v) =>
+                      setState(() => _savings = v.first),
+                ),
+                if (_savings)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 6),
+                    child: Text(
+                      '毎月入れない貯金（副業やボーナスなど）は、毎月の貯金額を ¥0 にして、入ったときに足せます。',
+                      style: TextStyle(fontSize: 12, color: Kraft.inkSoft),
+                    ),
+                  ),
+              ],
               const SizedBox(height: 12),
               TextField(
                 controller: _name,
@@ -290,7 +324,7 @@ class _EnvelopeFormState extends State<_EnvelopeForm> {
                   spacing: 6,
                   runSpacing: 4,
                   children: [
-                    for (final n in envelopeNameIdeas)
+                    for (final n in _savings ? savingsNameIdeas : envelopeNameIdeas)
                       ActionChip(
                         label: Text(n),
                         backgroundColor: const Color(0xFFFBF6EC),
@@ -307,7 +341,7 @@ class _EnvelopeFormState extends State<_EnvelopeForm> {
                   LengthLimitingTextInputFormatter(8),
                 ],
                 decoration: InputDecoration(
-                  labelText: e?.isSavings == true ? '毎月の貯金額（円）' : '毎月の予算（円）',
+                  labelText: _savings ? '毎月の貯金額（円・0でもOK）' : '毎月の予算（円）',
                   prefixText: '¥ ',
                 ),
               ),

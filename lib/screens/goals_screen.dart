@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../app.dart';
 import '../domain/goals.dart';
+import '../domain/ledger.dart';
 import '../domain/yen.dart';
 import '../look/goal_choice.dart';
 import '../look/kraft_paper.dart';
@@ -37,8 +38,8 @@ class GoalsScreen extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(18, 4, 18, 8),
                   child: Text(
                     progress.length >= 2
-                        ? '「${c.ledger.savings.name}」の合計 ${yen(c.ledger.totalSaved)}。貯金するとき、どの目標に入れるか選べます。長押しで並び替えできます。'
-                        : '「${c.ledger.savings.name}」の合計 ${yen(c.ledger.totalSaved)} を、この目標にあてています。',
+                        ? '${_savingsLabel(c.ledger)} ${yen(c.ledger.totalSaved)}。貯金するとき、どの目標に入れるか選べます。長押しで並び替えできます。'
+                        : '${_savingsLabel(c.ledger)} ${yen(c.ledger.totalSaved)} を、この目標にあてています。',
                     style: const TextStyle(fontSize: 12.5, color: Kraft.inkSoft),
                   ),
                 ),
@@ -312,3 +313,8 @@ class _GoalFormState extends State<_GoalForm> {
     );
   }
 }
+
+/// 貯金が1つの袋なら「貯金」の名前、複数なら貯金の袋ぜんぶの合計と分かる書き方。
+String _savingsLabel(Ledger l) => l.savingsEnvelopes.length > 1
+    ? '貯金の袋${l.savingsEnvelopes.length}つの合計'
+    : '「${l.savings.name}」の合計';

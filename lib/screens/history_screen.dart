@@ -122,7 +122,9 @@ class _SavedTotal extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${ledger.savings.name}の合計',
+                  ledger.savingsEnvelopes.length > 1
+                      ? '貯金の合計（${ledger.savingsEnvelopes.length}つの袋）'
+                      : '${ledger.savings.name}の合計',
                   style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,

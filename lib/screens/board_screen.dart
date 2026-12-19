@@ -200,7 +200,9 @@ class _BoardScreenState extends State<BoardScreen> {
                           left: l.balanceOf(e),
                           funded: e.isSavings ? e.budget : l.fundedIn(e),
                           caption: e.isSavings
-                              ? '毎月 ${yen(e.budget)} ずつ'
+                              ? (e.budget == 0
+                                    ? '入ったときに足す'
+                                    : '毎月 ${yen(e.budget)} ずつ')
                               : _fundedCaption(l, e),
                           onTap: () =>
                               openSpendSheet(context, envelopeId: e.id),

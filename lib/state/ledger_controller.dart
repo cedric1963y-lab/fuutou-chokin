@@ -234,14 +234,19 @@ class LedgerController extends ChangeNotifier {
     required String name,
     required int budget,
     required EnvelopeTint tint,
+    bool isSavings = false,
   }) async {
     final e = Envelope(
       id: _newId(),
       name: name.trim(),
       budget: budget,
       tint: tint,
+      isSavings: isSavings,
     );
-    final savingsIndex = ledger.envelopes.indexWhere((x) => x.isSavings);
+    // 貯金の袋は最後に足す（主な貯金の袋＝最初の貯金の袋を変えない）
+    final savingsIndex = isSavings
+        ? -1
+        : ledger.envelopes.indexWhere((x) => x.isSavings);
     if (savingsIndex >= 0) {
       ledger.envelopes.insert(savingsIndex, e);
     } else {
@@ -266,10 +271,13 @@ class LedgerController extends ChangeNotifier {
   }
 
   Future<void> removeEnvelope(Envelope e) async {
-    if (e.isSavings) return;
+    // 貯金の袋は、最後の1つを残して消せる
+    if (!ledger.canRemove(e)) return;
+    final before = ledger.totalSaved;
     ledger.envelopes.removeWhere((x) => x.id == e.id);
     ledger.spends.removeWhere((s) => s.envelopeId == e.id);
     ledger.additions.removeWhere((a) => a.envelopeId == e.id);
+    if (e.isSavings) _applySavingsChange(before: before);
     await _commit();
   }
 
@@ -305,12 +313,14 @@ class LedgerController extends ChangeNotifier {
     Map<String, Leftover> choices, {
     bool early = false,
     String? savingsGoalId,
+    String? savingsEnvelopeId,
   }) async {
     final before = ledger.totalSaved;
     final closed = ledger.closePeriod(
       choices,
       nextPeriodStart(early: early),
       savedGoalId: savingsGoalId,
+      savingsEnvelopeId: savingsEnvelopeId,
     );
     ledger.applySavingsDelta(ledger.totalSaved - before, goalId: savingsGoalId);
     await _commit();

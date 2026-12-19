@@ -22,7 +22,7 @@ class Envelope {
   int budget;
   EnvelopeTint tint;
 
-  /// 貯金の袋（ひとつだけ）。残りは常に持ち越し、ほかの袋の残りを受け取る。
+  /// 貯金の袋（複数作れる）。残りは常に持ち越し、ほかの袋の残りを受け取れる。
   final bool isSavings;
 
   /// 前の期から持ち越した額（マイナスもあり）。
@@ -289,7 +289,24 @@ class Ledger {
   /// 貯金の目標（プレミアム）。各目標の allocated で進捗を出す。
   final List<SavingsGoal> goals;
 
+  /// 貯金の袋ぜんぶ（並び順）。
+  List<Envelope> get savingsEnvelopes =>
+      envelopes.where((e) => e.isSavings).toList();
+
+  /// 主な貯金の袋（並び順で最初の貯金の袋）。締めの残りは、選ばなければここへ入る。
   Envelope get savings => envelopes.firstWhere((e) => e.isSavings);
+
+  /// 締めの残りを入れる貯金の袋。[id] が貯金の袋ならそれ、なければ主な貯金の袋。
+  Envelope savingsTarget(String? id) {
+    if (id != null) {
+      final e = byId(id);
+      if (e != null && e.isSavings) return e;
+    }
+    return savings;
+  }
+
+  /// 最後の1つの貯金の袋は消せない。
+  bool canRemove(Envelope e) => !e.isSavings || savingsEnvelopes.length > 1;
 
   Envelope? byId(String id) {
     for (final e in envelopes) {
@@ -322,8 +339,9 @@ class Ledger {
 
   int get spentThisPeriod => spends.fold(0, (s, x) => s + x.amount);
 
-  /// 貯金の合計（貯金の袋の中身）
-  int get totalSaved => balanceOf(savings);
+  /// 貯金の合計（貯金の袋ぜんぶの中身の合計）
+  int get totalSaved =>
+      savingsEnvelopes.fold(0, (s, e) => s + balanceOf(e));
 
   int get allocatedTotal =>
       goals.fold(0, (s, g) => s + (g.allocated < 0 ? 0 : g.allocated));
@@ -439,6 +457,7 @@ class Ledger {
     Map<String, Leftover> choices,
     DateTime newStart, {
     String? savedGoalId,
+    String? savingsEnvelopeId,
   }) {
     final start = dateOnly(newStart);
     final results = <EnvelopeResult>[];
@@ -474,22 +493,24 @@ class Ledger {
         ),
       );
     }
-    final s = savings;
-    final savingsLeft = balanceOf(s);
-    results.add(
-      EnvelopeResult(
-        name: s.name,
-        tint: s.tint,
-        isSavings: true,
-        budget: s.budget,
-        carriedIn: s.carried,
-        spent: spentIn(s),
-        leftover: savingsLeft,
-        action: Leftover.carry,
-        added: addedIn(s),
-      ),
-    );
-    nextCarried[s.id] = savingsLeft + moved;
+    final target = savingsTarget(savingsEnvelopeId);
+    for (final s in savingsEnvelopes) {
+      final savingsLeft = balanceOf(s);
+      results.add(
+        EnvelopeResult(
+          name: s.name,
+          tint: s.tint,
+          isSavings: true,
+          budget: s.budget,
+          carriedIn: s.carried,
+          spent: spentIn(s),
+          leftover: savingsLeft,
+          action: Leftover.carry,
+          added: addedIn(s),
+        ),
+      );
+      nextCarried[s.id] = savingsLeft + (s.id == target.id ? moved : 0);
+    }
 
     var end = start.subtract(const Duration(days: 1));
     if (end.isBefore(periodStart)) end = dateOnly(periodStart);
@@ -612,4 +633,13 @@ const envelopeNameIdeas = <String>[
   'プレゼント',
   '習い事',
   'ガソリン',
+];
+
+/// 貯金の袋を追加するときの名前の候補
+const savingsNameIdeas = <String>[
+  '定額貯金',
+  '副業貯金',
+  'ボーナス貯金',
+  '旅行貯金',
+  '予備の貯金',
 ];

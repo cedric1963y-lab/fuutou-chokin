@@ -29,6 +29,9 @@ class _PaydayScreenState extends State<PaydayScreen> {
   String? _savingsGoalId;
   bool _goalPicked = false;
 
+  /// 残りを入れる貯金の袋。選ばなければ主な貯金の袋。
+  String? _savingsEnvelopeId;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -66,6 +69,7 @@ class _PaydayScreenState extends State<PaydayScreen> {
       _choices!,
       early: widget.early,
       savingsGoalId: goalId,
+      savingsEnvelopeId: _savingsEnvelopeId,
     );
     if (!mounted) return;
     await showDialog<void>(
@@ -112,6 +116,8 @@ class _PaydayScreenState extends State<PaydayScreen> {
     final moved = l.movedBy(choices);
     final newStart = c.nextPeriodStart(early: widget.early);
     final savingsAfter = l.totalSaved + moved;
+    final savingsList = l.savingsEnvelopes;
+    final target = l.savingsTarget(_savingsEnvelopeId);
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.early ? '今日で締める' : '給料日の袋分け'),
@@ -167,13 +173,45 @@ class _PaydayScreenState extends State<PaydayScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('${l.savings.name}へ ${yen(moved, sign: true)}',
+                          Text('${target.name}へ ${yen(moved, sign: true)}',
                               style: const TextStyle(
                                   fontFamily: Kraft.display, fontSize: 22, color: Kraft.leaf)),
                           const SizedBox(height: 2),
-                          Text('締めたあとの貯金 ${yen(savingsAfter)}',
-                              style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
-                          Text('（このあと毎月の ${yen(l.savings.budget)} も入ります）',
+                          Text(
+                            savingsList.length > 1
+                                ? '締めたあとの貯金の合計 ${yen(savingsAfter)}'
+                                : '締めたあとの貯金 ${yen(savingsAfter)}',
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          if (savingsList.length > 1) ...[
+                            const SizedBox(height: 8),
+                            const Text(
+                              '残りを入れる貯金の袋',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Kraft.inkSoft,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 4,
+                              children: [
+                                for (final s in savingsList)
+                                  ChoiceChip(
+                                    label: Text(s.name),
+                                    selected: s.id == target.id,
+                                    onSelected: (_) => setState(
+                                      () => _savingsEnvelopeId = s.id,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ],
+                          Text('（このあと毎月の ${yen(target.budget)} も入ります）',
                               style: const TextStyle(fontSize: 12, color: Kraft.inkSoft)),
                         ],
                       ),
@@ -186,7 +224,8 @@ class _PaydayScreenState extends State<PaydayScreen> {
               ),
             ),
             Builder(builder: (context) {
-              final incoming = moved + l.savings.budget;
+              final incoming =
+                  moved + l.savingsTarget(_savingsEnvelopeId).budget;
               final showPick = l.goals.length >= 2 && incoming > 0;
               final selected = _goalPicked
                   ? _savingsGoalId
